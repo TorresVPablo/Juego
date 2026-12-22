@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Long Hall — Remember</title>
+<style>
+:root{--ink:#342e3d;--paper:#fff9eb;--pink:#efb9c6;--mint:#a9cdbb;--blue:#a8c7df;--gold:#e6c77e}
+*{box-sizing:border-box}body{margin:0;background:#181923;color:var(--ink);font-family:Georgia,serif;overflow:hidden}button{font:inherit;border:1px solid #796d77;background:#fff5df;color:#342e3d;padding:10px 14px;border-radius:8px;cursor:pointer}button:hover{background:#f2d9d5}button:disabled{opacity:.4;cursor:not-allowed}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;filter:saturate(var(--sat,1))}#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 4px #171521}
+#top{display:flex;justify-content:space-between;padding:18px;gap:10px;font:13px Arial,sans-serif;letter-spacing:.08em} .pill{background:#1e2030a8;border:1px solid #ffffff55;padding:9px 12px;border-radius:30px}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:22px Arial;color:#fff9}
+#hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);background:#171827b8;padding:12px 18px;border-radius:8px;font:14px Arial;max-width:90%;text-align:center}
+#panel,#modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#171521b8;padding:18px;z-index:5}
+.sheet{background:var(--paper);border:3px double #8d7d79;border-radius:14px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:24px;box-shadow:0 20px 80px #0008}
+h1,h2{margin:0 0 12px}h1{font-size:clamp(32px,6vw,58px)}p{line-height:1.55}.muted{color:#746c72}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.skill{background:#f2e8d7;border:1px solid #c8b9a4;padding:12px;border-radius:10px}.skill h3{margin:0 0 6px;font-size:17px}.skill p{font:13px Arial;min-height:48px;margin:4px 0 10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.eyebrow{font:11px Arial;letter-spacing:.16em;text-transform:uppercase;color:#887b7b}.doc{background:#f8f0df;border:1px solid #b9a88e;padding:18px;margin:12px 0;transform:rotate(-.3deg)}.doc h3{font: bold 20px Georgia;margin:4px 0 10px}.doc p{white-space:pre-line}.bar{height:8px;background:#ddd0c0;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:#8caa9d}
+@media(max-width:560px){.cards{grid-template-columns:1fr}.sheet{padding:18px}#top{font-size:11px;padding:10px}.pill{padding:7px}}
+</style></head><body>
+<canvas id="game"></canvas><div id="hud" style="display:none"><div id="top"><div class="pill" id="zone">THE PLAYROOM</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><div class="pill" id="clarity">CLARITY 0%</div><div class="pill" id="clock">01:30</div><div class="pill" id="points">MEMORY 0</div><button id="skillBtn" style="pointer-events:auto">Skills</button></div></div><div id="cross">·</div><div id="hint">WASD para moverte · Flechas para mirar · E para recordar · Shift para correr</div></div>
+<div id="modal"><div class="sheet" id="modalContent"></div></div>
+<div id="panel"><div class="sheet"><div class="eyebrow">A LITTLE STRONGER EACH TIME</div><h2>Things you learned</h2><p class="muted">Aunque el mundo vuelva a llenarse de color, esto se queda contigo.</p><div id="skills" class="cards"></div><div class="actions"><button id="closeSkills">Volver al juego</button></div></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const hud=document.getElementById('hud'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),panel=document.getElementById('panel');
+const $=id=>document.getElementById(id);
+let W=0,H=0,keys={},last=0,mode='menu',elapsed=0,clarity=0,points=0,player={x:2.5,y:2.5,a:.2},figure={x:13.5,y:3.5},figureActive=false,toast='',toastUntil=0,near=null;
+const SAVE='tlh_reimagined_v1';
+const saved=JSON.parse(localStorage.getItem(SAVE)||'null')||{memories:[],skills:{step:0,eyes:0,pockets:0,calm:0},points:0,escapes:0,caught:0};
+const memoryDocs=[
+{id:'news',x:5.5,y:2.5,type:'paper',title:'LOCAL CHILD STILL MISSING',body:'Residents were asked to contact the family with any information.\n\nThe search continued into its fourth day.',clarity:12},
+{id:'letter',x:12.5,y:5.5,type:'letter',title:'A LETTER LEFT ON THE TABLE',body:'I waited until the hallway got quiet.\nYou said you would come back.\nI am still waiting.',clarity:12},
+{id:'diary',x:3.5,y:11.5,type:'diary',title:'MY NOTEBOOK',body:'If I draw the door enough times maybe I can remember where it is.\n\nI think the house is pretending.',clarity:14},
+{id:'photo',x:10.5,y:13.5,type:'photo',title:'ON THE BACK OF A PHOTOGRAPH',body:'“The summer before everything changed.”\n\nSomeone has scratched out the date.',clarity:12}
+];
+const toys=[{x:8.5,y:2.5},{x:14.5,y:8.5},{x:7.5,y:14.5},{x:2.5,y:8.5},{x:11.5,y:10.5}];
+const perks=[
+{key:'step',name:'Little legs',desc:'Move a little faster. Each level makes long rooms easier to cross.',max:3,cost:2},
+{key:'eyes',name:'Sharp eyes',desc:'Remembered things become easier to notice from farther away.',max:3,cost:2},
+{key:'pockets',name:'Deep pockets',desc:'Carry more toys and earn an extra memory point from each toy.',max:3,cost:3},
+{key:'calm',name:'Breathe slowly',desc:'The Figure takes longer to notice you. The world stays clear a little longer.',max:3,cost:3}
+];
+let map=[];
+function buildMap(){const n=17;map=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>(x===0||y===0||x===n-1||y===n-1)?1:0));
+ // Furniture and partitions make recognizable play spaces without becoming a maze.
+ [[4,4,2,1],[8,5,1,2],[11,3,2,1],[3,7,1,2],[6,10,2,1],[11,11,1,2],[8,14,2,1],[13,7,1,2]].forEach(([x,y,w,h])=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)map[yy][xx]=1});
+ // Keep paths open around the room.
+}
+function wall(x,y){return !map[Math.floor(y)]||map[Math.floor(y)][Math.floor(x)]!==0}
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight}addEventListener('resize',resize);resize();
+function sat(){return Math.max(.12,1-clarity/115)}
+function save(){saved.points=points;localStorage.setItem(SAVE,JSON.stringify(saved))}
+function openModal(html){modalContent.innerHTML=html;modal.style.display='flex'}
+function closeModal(){modal.style.display='none'}
+function menu(){mode='menu';hud.style.display='none';openModal('<div class="eyebrow">A NEW LITTLE WORLD</div><h1>The Long Hall</h1><p>Everything is bright. Everything is fine. There are toys to find, rooms to explore, and something you cannot quite remember.</p><p class="muted">Find the things that were left behind. Keep what you learn. Try not to let the tall shadow catch you.</p><div class="actions"><button id="start">Begin exploring</button><button id="menuSkills">Skills · '+points+' points</button></div><p class="muted">WASD move · ← → turn · E interact · Shift run</p>');$('start').onclick=start;$('menuSkills').onclick=()=>{closeModal();showSkills(true)}}
+function start(){buildMap();player={x:2.5,y:2.5,a:.15};figure={x:14.2,y:3.2};elapsed=0;clarity=0;figureActive=false;mode='play';closeModal();hud.style.display='block';updateHud();last=performance.now();requestAnimationFrame(loop)}
+function updateHud(){ $('clarity').textContent='CLARITY '+Math.round(Math.min(100,clarity+saved.memories.reduce((a,id)=>a+(memoryDocs.find(d=>d.id===id)?.clarity||0),0)))+'%';$('clock').textContent=String(Math.max(0,90-Math.floor(elapsed))).padStart(2,'0')+'s';$('points').textContent='SKILL '+points}
+function showSkills(fromMenu=false){panel.style.display='flex';const root=$('skills');root.innerHTML='';perks.forEach(p=>{const lv=saved.skills[p.key]||0;const el=document.createElement('div');el.className='skill';el.innerHTML='<h3>'+p.name+' · '+lv+'/'+p.max+'</h3><p>'+p.desc+'</p><div class="bar"><i style="width:'+(lv/p.max*100)+'%"></i></div><div class="actions"><button '+(lv>=p.max||points<p.cost?'disabled':'')+'>Improve · '+p.cost+' pts</button></div>';el.querySelector('button').onclick=()=>{if(points>=p.cost&&lv<p.max){points-=p.cost;saved.skills[p.key]++;save();showSkills(fromMenu);updateHud()}};root.append(el)});$('closeSkills').onclick=()=>{panel.style.display='none';if(fromMenu)menu()}}
+$('skillBtn').onclick=()=>showSkills(false);$('closeSkills').onclick=()=>panel.style.display='none';
+function interact(){let candidates=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken).map(t=>({...t,type:'toy'}))];let best=null,dist=1.45;for(const o of candidates){const d=Math.hypot(o.x-player.x,o.y-player.y);if(d<dist){dist=d;best=o}}if(!best)return;
+ if(best.type==='toy'){best.taken=true;points+=1+(saved.skills.pockets||0);clarity+=5;toast='A little toy. You remember playing with this.';toastUntil=performance.now()+2600;save()}
+ else{saved.memories.push(best.id);clarity+=best.clarity;points+=2;save();openModal('<div class="eyebrow">A MEMORY THAT STAYED</div><div class="doc"><div class="eyebrow">'+(best.type==='paper'?'NEWSPAPER CLIPPING':best.type==='letter'?'LETTER':'CHILD’S NOTEBOOK')+'</div><h3>'+best.title+'</h3><p>'+best.body+'</p></div><p>This memory will remain, even if the world resets.</p><div class="actions"><button id="readClose">Put it away</button></div>');$('readClose').onclick=closeModal}
+ updateHud()}
+function caught(){saved.caught++;points+=2;clarity=0;elapsed=0;figureActive=false;player={x:2.5,y:2.5,a:.15};figure={x:14.2,y:3.2};toys.forEach(t=>delete t.taken);toast='You wake up somewhere familiar. The colors are back.';toastUntil=performance.now()+5000;save();updateHud()}
+function escaped(){saved.escapes++;points+=3;save();mode='end';hud.style.display='none';openModal('<div class="eyebrow">A LITTLE MORE REAL</div><h1>You found the door.</h1><p>You made it out this time. What you remembered is still yours.</p><p class="muted">Permanent memories: '+saved.memories.length+'/'+memoryDocs.length+' · Skills points: '+points+'</p><div class="actions"><button id="again">Go back in</button><button id="endSkills">Improve skills</button></div>');$('again').onclick=start;$('endSkills').onclick=()=>{closeModal();showSkills(true)}}
+function move(dt){let speed=(saved.skills.step||0)*.22+1.75;if(keys.ShiftLeft||keys.ShiftRight)speed*=1.45;let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);let dx=(Math.cos(player.a)*f-Math.sin(player.a)*s)*speed*dt,dy=(Math.sin(player.a)*f+Math.cos(player.a)*s)*speed*dt;
+ if(!wall(player.x+dx,player.y))player.x+=dx;if(!wall(player.x,player.y+dy))player.y+=dy;
+ if(keys.ArrowLeft)player.a-=1.8*dt;if(keys.ArrowRight)player.a+=1.8*dt;
+}
+function ray(angle){let d=0,step=.035;while(d<24){d+=step;const x=player.x+Math.cos(angle)*d,y=player.y+Math.sin(angle)*d;if(wall(x,y))return {d,x,y}}return {d:24,x:0,y:0}}
+function render(){const c=clarity/100;ctx.fillStyle='rgb('+Math.round(151-95*c)+','+Math.round(190-110*c)+','+Math.round(202-95*c)+')';ctx.fillRect(0,0,W,H/2);ctx.fillStyle='rgb('+Math.round(214-150*c)+','+Math.round(194-135*c)+','+Math.round(165-115*c)+')';ctx.fillRect(0,H/2,W,H/2);
+ const fov=Math.PI/2.8,zbuf=new Array(Math.ceil(W/3));for(let x=0;x<W;x+=3){const a=player.a+(x/W-.5)*fov;const hit=ray(a);const d=hit.d*Math.cos(a-player.a);zbuf[Math.floor(x/3)]=d;const h=Math.min(H,H/(d*.78));const shade=Math.max(.18,1-d/15);const stripe=(Math.floor(hit.x*3+hit.y*3)%2)*5;const r=Math.round((222+stripe)*shade*(1-c*.55)),g=Math.round((183+stripe)*shade*(1-c*.6)),b=Math.round((159+stripe)*shade*(1-c*.62));ctx.fillStyle='rgb('+r+','+g+','+b+')';ctx.fillRect(x,(H-h)/2,3,h);ctx.fillStyle='rgba(40,34,45,'+(.08+d*.012)+')';ctx.fillRect(x,(H-h)/2,1,h)}
+ const sprites=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)).map(o=>({...o,icon:'▤'})),...toys.filter(t=>!t.taken).map(o=>({...o,type:'toy',icon:'★'}))];if(figureActive)sprites.push({...figure,type:'figure',icon:' '});sprites.push({x:15.4,y:15.4,type:'exit',icon:'↗'});
+ sprites.sort((a,b)=>Math.hypot(b.x-player.x,b.y-player.y)-Math.hypot(a.x-player.x,a.y-player.y));
+ for(const s of sprites){const dx=s.x-player.x,dy=s.y-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;const rel=Math.atan2(Math.sin(ang),Math.cos(ang));if(Math.abs(rel)>fov/2+.18)continue;const sx=W/2+Math.tan(rel)/(Math.tan(fov/2))*(W/2),size=Math.min(H*1.5,H/(dist*.75));if(dist>zbuf[Math.max(0,Math.min(zbuf.length-1,Math.floor(sx/3)))]*1.1)continue;
+ if(s.type==='figure'){ctx.fillStyle='#111019';ctx.beginPath();ctx.ellipse(sx,H/2+size*.18,size*.16,size*.47,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(sx,H/2-size*.3,size*.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffffff18';ctx.fillRect(sx-size*.18,H/2-size*.05,size*.36,size*.03)}
+ else{ctx.font='bold '+Math.max(16,size*.36)+'px Georgia';ctx.textAlign='center';ctx.fillStyle=s.type==='exit'?'#fff1ad':s.type==='toy'?'#fff1ad':'#fff8e8';ctx.shadowColor='#332c45';ctx.shadowBlur=12;ctx.fillText(s.icon,sx,H/2+size*.18);ctx.shadowBlur=0}}
+ const target=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken)].some(o=>Math.hypot(o.x-player.x,o.y-player.y)<1.5);near=target?'Press E to pick up / remember':Math.hypot(15.4-player.x,15.4-player.y)<1.5?'The door is here — press E to leave':figureActive?'Keep moving. Don’t let it reach you.':'Explore. There are things you left behind.';
+ if(toastUntil>performance.now())near=toast;
+ $('hint').textContent=near;
+}
+function loop(now){if(mode!=='play')return;const dt=Math.min(.05,(now-last)/1000);last=now;elapsed+=dt;move(dt);if(elapsed>Math.max(30,90-(saved.skills.calm||0)*7))figureActive=true;
+ if(figureActive){const dx=player.x-figure.x,dy=player.y-figure.y,d=Math.hypot(dx,dy),v=Math.max(.35,1.0-(saved.skills.calm||0)*.12);if(d>.5){const nx=figure.x+dx/d*v*dt,ny=figure.y+dy/d*v*dt;if(!wall(nx,figure.y))figure.x=nx;if(!wall(figure.x,ny))figure.y=ny}if(d<.65){caught()}}
+ if(Math.hypot(15.4-player.x,15.4-player.y)<1.25&&keys.KeyE){keys.KeyE=false;escaped()}
+ if(keys.KeyE){keys.KeyE=false;interact()}
+ clarity=Math.min(100,clarity+dt*.18);canvas.style.setProperty('--sat',sat());canvas.style.filter='saturate('+sat()+')';updateHud();render();requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&mode==='play'){mode='paused';openModal('<div class="eyebrow">TAKE A BREATH</div><h2>Paused</h2><div class="actions"><button id="resume">Continue</button><button id="pauseSkills">Skills</button><button id="leave">Leave expedition</button></div>');$('resume').onclick=()=>{closeModal();mode='play';last=performance.now();requestAnimationFrame(loop)};$('pauseSkills').onclick=()=>{closeModal();showSkills(false)};$('leave').onclick=menu}});
+addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('click',()=>{if(mode==='play')canvas.requestPointerLock?.()});
+menu();
+})();
+</script></body></html>
