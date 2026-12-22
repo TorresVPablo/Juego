@@ -49,7 +49,7 @@ label{display:flex;justify-content:space-between;gap:10px;align-items:center}
 </div>
 <div class="menu" id="how" hidden>
  <h2>HOW TO PLAY</h2>
- <p>Pick up odd things and bring them back to your room. Sell them to the little rat in the wall hole to earn echoes and open new places.<br>Blue doors lead to your room, where you spend echoes.<br>WASD or arrows to walk and turn. Shift to tiptoe.<br>Click the view to look with the mouse, or drag. Esc pauses.</p>
+ <p>Find the key hidden in the current part of the house and bring it back through a blue door. Keys open new areas. You can also collect odd things and sell them to the little rat in the wall hole for upgrades.<br>Blue doors lead back to your room.<br>WASD or arrows to walk and turn. Shift to tiptoe.<br>Click the view to look with the mouse, or drag. Esc pauses.</p>
  <p>Things from farther places are worth more.</p>
  <button data-go="back">back</button>
 </div>
@@ -91,7 +91,7 @@ const UP=[
  {id:'caffeine',name:'caffeine',desc:'fewer exhaustion hallucinations; does not affect The Figure',cost:140,g:1.7,max:5},
  {id:'value',name:'better bargains',desc:'the rat pays 25% more for every object per level',cost:180,g:1.8,max:5},
  {id:'rat',name:'little helper',desc:'a companion rat follows you and collects nearby objects',cost:320,g:1,max:1}];
-const blank=()=>({echo:0,up:{},lvl:0,runs:0,fed:0,seed:1+Math.random()*1e9|0,door:0,done:false,bag:[]});
+const blank=()=>({echo:0,up:{},lvl:0,runs:0,fed:0,keys:0,seed:1+Math.random()*1e9|0,door:0,done:false,bag:[]});
 let S=blank(), O={vol:60,sens:100,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,track:-1,voices:true};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v){S=Object.assign(S,v.S);O=Object.assign(O,v.O)}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,O}))}catch(e){}};
@@ -178,7 +178,7 @@ const N=31, ORDER=[[1,1],[1,0],[2,1],[1,2],[0,1],[2,0],[2,2],[0,2],[0,0]], NEED=
 const ZONE=['the playroom','the hall of posts','the long rows','the blue tiles','the rooms inside rooms','the waiting place','the crooked maze','the desks','the big empty'];
 const HOLE={x:15.5,y:15.5}, EXIT={x:5.5,y:5.5};
 const rank=(x,y)=>ORDER.findIndex(z=>z[0]===Math.min(2,x/10|0)&&z[1]===Math.min(2,y/10|0));
-const isOpen=r=>S.fed>=NEED[r];
+const isOpen=r=>r===0||S.keys>=r;
 const doorCell=r=>({x:ORDER[r][0]*10+1.5,y:ORDER[r][1]*10+1.5});
 const open=(x,y)=>run.g[y|0]?.[x|0]===0;
 function layout(){
@@ -187,7 +187,7 @@ function layout(){
  ORDER.forEach(([zx,zy],r)=>{
   const put=(u,v,w)=>g[zy*10+1+v][zx*10+1+u]=w;
   for(let v=0;v<9;v++)for(let u=0;u<9;u++){const ring=!u||!v||u===8||v===8,d=Math.max(Math.abs(u-4),Math.abs(v-4));
-   const w=[(u===1||u===7)&&(v===1||v===7), u%2&&v%2, v%2&&u!==2&&u!==6, u%3&&v%3, d===2&&u!==4&&v!==4, (u===4||v===4)&&u!==2&&u!==6&&v!==2&&v!==6, 0, !(v%2)&&u!==4, 0][r];
+   const w=r===0?0:((u===3||u===5)&&(v===3||v===5));
    put(u,v,!ring&&w?1:0)}
   if(r===6){for(let v=0;v<9;v++)for(let u=0;u<9;u++)put(u,v,1);const st=[[0,0]];put(0,0,0);
    while(st.length){const[a,b]=st[st.length-1],o=[[2,0],[-2,0],[0,2],[0,-2]].filter(([p,q])=>a+p>=0&&a+p<9&&b+q>=0&&b+q<9&&g[zy*10+1+b+q][zx*10+1+a+p]);
@@ -218,10 +218,12 @@ function placeThem(){
  run.helper={x:P.x-.45,y:P.y-.35};
 }
 function build(){
- run={n:N,t:0,timeLeft:expeditionSeconds(),huntActive:false,fear:0,hallucination:0,seen:new Set(),items:[],carry:[],fall:0,path:null,pt:0,flying:[],tt:0,st:0,zone:-1};
+ run={n:N,t:0,timeLeft:expeditionSeconds(),huntActive:false,fear:0,hallucination:0,seen:new Set(),items:[],carry:[],key:null,keyCarry:false,fall:0,path:null,pt:0,flying:[],tt:0,st:0,zone:-1};
  run.g=layout();run.cells=reach();
  const d=doorCell(isOpen(S.door)?S.door:0);P.x=d.x+1;P.y=d.y;P.a=Math.PI/4;P.p=0;run.safe=true;
  for(let i=0;i<150&&run.items.length<14;i++)spawnThing();
+ const keyCells=run.cells.filter(c=>rank(c.x|0,c.y|0)===Math.min(8,S.keys)&&Math.hypot(c.x-P.x,c.y-P.y)>4);
+ if(S.keys<8&&keyCells.length){const kp=keyCells[Math.random()*keyCells.length|0];run.key={x:kp.x,y:kp.y}}
  placeThem();
 }
 const calmTime=()=>false;
@@ -255,7 +257,7 @@ $('start')?.addEventListener('click',beginExpedition);
 $('resume').onclick=()=>show('play');$('menuBtn').onclick=()=>show('pause');
 $('leave').onclick=()=>end('door');
 function end(how){
- if(run&&(how==='door'||how==='out')&&run.carry.length)S.bag=(S.bag||[]).concat(run.carry);
+ if(run&&(how==='door'||how==='out')){if(run.carry.length)S.bag=(S.bag||[]).concat(run.carry);if(run.keyCarry){S.keys=Math.min(8,S.keys+1);$('roomMsg').textContent='You brought back a key. Somewhere in the house, another door can now open.';}}
  run=null;pickTrack();
  $('roomMsg').textContent=how==='caught'?'The shadow covers you. Then you are here again. You are safe. What you carried is gone.':how==='out'?'You got out. You can still come back, whenever you want.':'You are in your room.';
  SAFE.x=3.5;SAFE.y=5.2;SAFE.a=-Math.PI/2;show('room');save();
@@ -306,6 +308,7 @@ function update(dt){
   if(!solid(P.x+dx,P.y))P.x+=dx;if(!solid(P.x,P.y+dy))P.y+=dy;bob+=dt*9;
   if(bob>stepAt){stepAt=bob+Math.PI;burst(130+Math.random()*80,2,keys.shift?.12:.3,.14)}}
  const z=rank(P.x|0,P.y|0);if(z!==run.zone){run.zone=z;say(ZONE[z])}
+ if(run.key&&!run.keyCarry&&Math.hypot(run.key.x-P.x,run.key.y-P.y)<.62){run.keyCarry=true;run.key=null;say('A small key. It feels much older than this house. Bring it back.');burst(1800,18,.45,.6);}
  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)run.seen.add(((P.x|0)+a)+','+((P.y|0)+b));
  /* Pick up objects; the helper rat fetches nearby ones when purchased. */
  if(run.carry.length<3+lv('pockets'))run.items=run.items.filter(i=>{if(run.carry.length>=3+lv('pockets')||Math.hypot(i.x-P.x,i.y-P.y)>.55)return true;run.carry.push(i);burst(2400,12,.3,.3);return false});
@@ -374,6 +377,7 @@ function things(now){
  const list=run.items.map(o=>({o,size:.16,lift:Math.sin(now/300+o.x)*.15}));
  ORDER.forEach((_,i)=>{if(!isOpen(i))return;const d=doorCell(i);sprite(d.x,d.y,1.15,(px,top,hh,vis,u)=>{if(u<.28||u>.72)return;x.fillStyle=u<.33||u>.67?'#fff':'rgba(90,200,255,.55)';x.fillRect(px,top,1,Math.max(0,vis))})});
  list.sort((a,b)=>Math.hypot(b.o.x-P.x,b.o.y-P.y)-Math.hypot(a.o.x-P.x,a.o.y-P.y)).forEach(i=>toy(i.o,i.lift,i.size));
+ if(run.key)sprite(run.key.x,run.key.y,.34,(px,top,hh,vis,u)=>{if(u>.18&&u<.82){x.fillStyle='#d8b86b';x.fillRect(px,top+hh*.38,1,Math.max(2,hh*.22));x.fillRect(px,top+hh*.31,1,Math.max(2,hh*.1));x.fillRect(px,top+hh*.53,1,Math.max(2,hh*.09))}},true);
  if(S.fed>=LAST&&!S.done)sprite(EXIT.x,EXIT.y,1.5,(px,top,hh,vis,u)=>{if(u>.25&&u<.75){x.fillStyle='#fffbe0';x.fillRect(px,top,1,Math.max(0,vis))}});
  if(lv('rat')){const h=run.helper;sprite(h.x,h.y,.38,(px,top,hh,vis,u)=>{x.fillStyle='#8b7560';x.fillRect(px,top+hh*.35,1,hh*.38);if(u>.68&&u<.84){x.fillStyle='#bba88e';x.fillRect(px,top+hh*.28,1,hh*.16)}if(u>.7&&u<.76){x.fillStyle='#111';x.fillRect(px,top+hh*.38,1,2)}},true)}
  const T=run.them;
@@ -462,7 +466,7 @@ let last=performance.now(),frame=0,keep=0;
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='room'){updateRoom(dt);S.echo+=lv('dream')*.5*dt;keep+=dt;if(keep>.5){keep=0;shop();save()}$('stat').textContent=`SAFE ROOM · ${Math.floor(S.echo)} echoes`}
- if(mode==='play'){update(dt);if(run){const next=NEED.find(n=>n>S.fed)||LAST;$('stat').textContent=run.huntActive?`THE FIGURE IS HERE · ${Math.floor(S.echo)} echoes`:`time ${Math.ceil(run.timeLeft)}s · pockets ${run.carry.length}/${3+lv('pockets')} · sold ${S.fed}/${next}`}}
+ if(mode==='play'){update(dt);if(run){const next=NEED.find(n=>n>S.fed)||LAST;$('stat').textContent=run.huntActive?`THE FIGURE IS HERE · ${Math.floor(S.echo)} echoes`:`time ${Math.ceil(run.timeLeft)}s · key ${run.keyCarry?'FOUND':'SEARCH'} · pockets ${run.carry.length}/${3+lv('pockets')}`}}
  if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
  if(now-frame>33&&mode!=='pause'){frame=now;draw(now)}
  requestAnimationFrame(loop);
