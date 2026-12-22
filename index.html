@@ -49,7 +49,7 @@ label{display:flex;justify-content:space-between;gap:10px;align-items:center}
 </div>
 <div class="menu" id="how" hidden>
  <h2>HOW TO PLAY</h2>
- <p>Pick up odd things and walk to the hole to throw them in. A fed hole opens new places.<br>Blue doors lead to your room, where you spend echoes.<br>WASD or arrows to walk and turn. Shift to tiptoe.<br>Click the view to look with the mouse, or drag. Esc pauses.</p>
+ <p>Pick up odd things and bring them back to your room. Sell them to the little rat in the wall hole to earn echoes and open new places.<br>Blue doors lead to your room, where you spend echoes.<br>WASD or arrows to walk and turn. Shift to tiptoe.<br>Click the view to look with the mouse, or drag. Esc pauses.</p>
  <p>Things from farther places are worth more.</p>
  <button data-go="back">back</button>
 </div>
@@ -63,6 +63,7 @@ label{display:flex;justify-content:space-between;gap:10px;align-items:center}
 <div class="menu" id="room" hidden>
  <h2>THE HIDING ROOM</h2>
  <p id="roomMsg"></p>
+ <p id="ratHint" style="color:#b9a58a;font-size:13px">The little rat lives in the wall. Bring things back and press E near its hole to sell them.</p>
  <p><b id="echo" style="color:var(--fg)">0</b> echoes</p>
  <div id="shop"></div>
  <p id="roomHint">Walk freely. The large door is your way out. Cross its threshold to begin; there is no confirmation.</p><button data-go="options">options</button><button data-go="title">title screen</button>
@@ -87,8 +88,10 @@ const UP=[
  {id:'pockets',name:'bigger pockets',desc:'carry 1 more thing',cost:70,g:1.6,max:8},
  {id:'dream',name:'dreams',desc:'+0.5 echoes per second in this room',cost:150,g:1.8,max:10},
  {id:'time',name:'more time',desc:'longer before The Figure begins hunting',cost:180,g:1.75,max:5},
- {id:'caffeine',name:'caffeine',desc:'fewer exhaustion hallucinations; does not affect The Figure',cost:140,g:1.7,max:5}];
-const blank=()=>({echo:0,up:{},lvl:0,runs:0,fed:0,seed:1+Math.random()*1e9|0,door:0,done:false});
+ {id:'caffeine',name:'caffeine',desc:'fewer exhaustion hallucinations; does not affect The Figure',cost:140,g:1.7,max:5},
+ {id:'value',name:'better bargains',desc:'the rat pays 25% more for every object per level',cost:180,g:1.8,max:5},
+ {id:'rat',name:'little helper',desc:'a companion rat follows you and collects nearby objects',cost:320,g:1,max:1}];
+const blank=()=>({echo:0,up:{},lvl:0,runs:0,fed:0,seed:1+Math.random()*1e9|0,door:0,done:false,bag:[]});
 let S=blank(), O={vol:60,sens:100,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,track:-1,voices:true};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v){S=Object.assign(S,v.S);O=Object.assign(O,v.O)}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,O}))}catch(e){}};
@@ -212,6 +215,7 @@ function spawnThing(){
 function placeThem(){
  const far=run.cells.filter(c=>Math.hypot(c.x-P.x,c.y-P.y)>9),p=far[Math.random()*far.length|0]||run.cells[run.cells.length-1];
  run.them={x:p.x,y:p.y,d:99,goal:null,chase:false};
+ run.helper={x:P.x-.45,y:P.y-.35};
 }
 function build(){
  run={n:N,t:0,timeLeft:expeditionSeconds(),huntActive:false,fear:0,hallucination:0,seen:new Set(),items:[],carry:[],fall:0,path:null,pt:0,flying:[],tt:0,st:0,zone:-1};
@@ -251,6 +255,7 @@ $('start')?.addEventListener('click',beginExpedition);
 $('resume').onclick=()=>show('play');$('menuBtn').onclick=()=>show('pause');
 $('leave').onclick=()=>end('door');
 function end(how){
+ if(run&&(how==='door'||how==='out')&&run.carry.length)S.bag=(S.bag||[]).concat(run.carry);
  run=null;pickTrack();
  $('roomMsg').textContent=how==='caught'?'The shadow covers you. Then you are here again. You are safe. What you carried is gone.':how==='out'?'You got out. You can still come back, whenever you want.':'You are in your room.';
  SAFE.x=3.5;SAFE.y=5.2;SAFE.a=-Math.PI/2;show('room');save();
@@ -258,7 +263,7 @@ function end(how){
 
 /* ---------- input ---------- */
 const cv=$('c');
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((k==='escape'||k==='p')&&!e.repeat){if(mode==='play')show('pause');else if(mode==='pause')show('play');return}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='e'&&mode==='room'&&!e.repeat){sellAtRatHole();e.preventDefault();return}if((k==='escape'||k==='p')&&!e.repeat){if(mode==='play')show('pause');else if(mode==='pause')show('play');return}
  if((mode==='play'||mode==='room')&&/^(arrow|shift|[wasd]$)/.test(k)){(mode==='room'?roomKeys:keys)[k]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()];delete roomKeys[e.key.toLowerCase()]});
 addEventListener('blur',()=>{for(const k in roomKeys)delete roomKeys[k];if(mode==='play')show('pause')});
@@ -273,6 +278,12 @@ document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;b.onpoi
 /* ---------- simulation ---------- */
 let bob=0,stepAt=0;
 const solid=(x,y)=>[-.18,.18].some(a=>[-.18,.18].some(b=>!open(x+a,y+b)));
+function sellAtRatHole(){
+ if(Math.hypot(SAFE.x-3.5,SAFE.y-1.1)>1.35){$('roomMsg').textContent='Get closer to the little hole in the far wall (press E).';return}
+ const bag=S.bag||[];if(!bag.length){$('roomMsg').textContent='The little rat peeks out, but you have nothing to sell.';return}
+ let total=0;for(const item of bag){total+=Math.round(10*(item.r+1)*(1+lv('value')*.25));feed(item.r)}
+ S.bag=[];$('roomMsg').textContent=`The rat bought ${bag.length} object(s) for ${total} echoes.`;shop();save();
+}
 function updateRoom(dt){
  const turn=(roomKeys.arrowright?1:0)-(roomKeys.arrowleft?1:0);SAFE.a+=turn*dt*2.2;
  const f=(roomKeys.w||roomKeys.arrowup?1:0)-(roomKeys.s||roomKeys.arrowdown?1:0),sd=(roomKeys.d?1:0)-(roomKeys.a?1:0);
@@ -296,11 +307,11 @@ function update(dt){
   if(bob>stepAt){stepAt=bob+Math.PI;burst(130+Math.random()*80,2,keys.shift?.12:.3,.14)}}
  const z=rank(P.x|0,P.y|0);if(z!==run.zone){run.zone=z;say(ZONE[z])}
  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)run.seen.add(((P.x|0)+a)+','+((P.y|0)+b));
- /* pick up */
+ /* Pick up objects; the helper rat fetches nearby ones when purchased. */
  if(run.carry.length<3+lv('pockets'))run.items=run.items.filter(i=>{if(run.carry.length>=3+lv('pockets')||Math.hypot(i.x-P.x,i.y-P.y)>.55)return true;run.carry.push(i);burst(2400,12,.3,.3);return false});
- /* throw them in */
- run.tt-=dt;if(run.tt<=0&&run.carry.length&&Math.hypot(HOLE.x-P.x,HOLE.y-P.y)<2){run.tt=.28;const it=run.carry.pop();run.flying.push({x:P.x,y:P.y,k:0,kind:it.kind,r:it.r})}
- run.flying=run.flying.filter(o=>{o.k+=dt*2;if(o.k<1)return true;feed(o.r);return false});
+ if(lv('rat')){const h=run.helper;let target=null,dist=1.65;for(const item of run.items){const d=Math.hypot(item.x-h.x,item.y-h.y);if(d<dist){dist=d;target=item}}
+  if(target&&run.carry.length<3+lv('pockets')){const dx=target.x-h.x,dy=target.y-h.y,d=Math.hypot(dx,dy)||1;h.x+=dx/d*Math.min(2*dt,d);h.y+=dy/d*Math.min(2*dt,d);if(d<.48){run.items.splice(run.items.indexOf(target),1);run.carry.push(target);burst(2400,8,.25,.25)}}
+  else{const tx=P.x-Math.cos(P.a)*.65,ty=P.y-Math.sin(P.a)*.65,dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy)||1;h.x+=dx/d*Math.min(2.4*dt,d);h.y+=dy/d*Math.min(2.4*dt,d)}}
  run.st-=dt;if(run.st<=0){run.st=1.5;spawnThing()}
  /* safe doors, one in every open zone */
  const at=ORDER.findIndex((_,r)=>isOpen(r)&&Math.hypot(doorCell(r).x-P.x,doorCell(r).y-P.y)<.45);
@@ -309,10 +320,10 @@ function update(dt){
  if(run.huntActive)hunt(dt);
 }
 function feed(r){
- const before=NEED.filter(n=>S.fed>=n).length;S.fed++;S.echo+=10*(r+1);
+ const before=NEED.filter(n=>S.fed>=n).length;S.fed++;S.echo+=Math.round(10*(r+1)*(1+lv('value')*.25));
  if(ac)tone(220-Math.random()*40,ac.currentTime,.6,.2);burst(90,3,.35,.5);
  const after=NEED.filter(n=>S.fed>=n).length;
- if(after>before){run.g=layout();run.cells=reach();say('Something opened: '+ZONE[after-1]+'.');burst(300,1,.5,2,.4);save()}
+ if(after>before){if(run){run.g=layout();run.cells=reach();say('Something opened: '+ZONE[after-1]+'.')}else $('roomMsg').textContent='The rat has opened a new part of the house.';burst(300,1,.5,2,.4);save()}
  if(S.fed===LAST){say('Far away, a door of light: the big empty.')}
 }
 function hunt(dt){
@@ -358,17 +369,13 @@ function sprite(wx,wy,h,drawIt,over){
 }
 function things(now){
  const c=Math.cos(P.a),n=Math.sin(P.a),f=W/2/FOV,hy=H/2+P.p+(O.calm?0:Math.sin(bob)*4);
- /* the hole grows as it is fed */
- const r=.55+Math.min(.75,S.fed/250),dx=HOLE.x-P.x,dy=HOLE.y-P.y,z=dx*c+dy*n,side=-dx*n+dy*c;
- if(z>.3){const sx=W/2+side/z*f,y1=hy+.6/(z+r)*f,y2=Math.min(H+200,hy+.6/Math.max(.25,z-r)*f);
-  if(z-r<zb[Math.max(0,Math.min(W-1,sx|0))]){x.fillStyle='#000';x.strokeStyle='rgba(120,60,140,.8)';x.lineWidth=4;x.beginPath();x.ellipse(sx,(y1+y2)/2,r/z*f,(y2-y1)/2,0,0,7);x.fill();x.stroke()}}
  const COL=['#b9787d','#b5a16d','#789ba5'];
  const toy=(o,lift,size)=>sprite(o.x,o.y,size,(px,top,hh,vis,u)=>{const q=u-.5,half=o.kind===0?Math.sqrt(Math.max(0,.25-q*q)):o.kind===1?.45:Math.max(0,.5-Math.abs(q));if(half<=0)return;x.fillStyle=mix([parseInt(COL[o.kind].slice(1,3),16),parseInt(COL[o.kind].slice(3,5),16),parseInt(COL[o.kind].slice(5),16)],[210,210,204],dark());x.fillRect(px,top+hh/2-half*hh-lift*hh,1,half*2*hh)});
  const list=run.items.map(o=>({o,size:.16,lift:Math.sin(now/300+o.x)*.15}));
- for(const o of run.flying)list.push({o:{x:o.x+(HOLE.x-o.x)*o.k,y:o.y+(HOLE.y-o.y)*o.k,kind:o.kind},size:.14,lift:Math.sin(o.k*Math.PI)*3-o.k*1.5});
  ORDER.forEach((_,i)=>{if(!isOpen(i))return;const d=doorCell(i);sprite(d.x,d.y,1.15,(px,top,hh,vis,u)=>{if(u<.28||u>.72)return;x.fillStyle=u<.33||u>.67?'#fff':'rgba(90,200,255,.55)';x.fillRect(px,top,1,Math.max(0,vis))})});
  list.sort((a,b)=>Math.hypot(b.o.x-P.x,b.o.y-P.y)-Math.hypot(a.o.x-P.x,a.o.y-P.y)).forEach(i=>toy(i.o,i.lift,i.size));
  if(S.fed>=LAST&&!S.done)sprite(EXIT.x,EXIT.y,1.5,(px,top,hh,vis,u)=>{if(u>.25&&u<.75){x.fillStyle='#fffbe0';x.fillRect(px,top,1,Math.max(0,vis))}});
+ if(lv('rat')){const h=run.helper;sprite(h.x,h.y,.38,(px,top,hh,vis,u)=>{x.fillStyle='#8b7560';x.fillRect(px,top+hh*.35,1,hh*.38);if(u>.68&&u<.84){x.fillStyle='#bba88e';x.fillRect(px,top+hh*.28,1,hh*.16)}if(u>.7&&u<.76){x.fillStyle='#111';x.fillRect(px,top+hh*.38,1,2)}},true)}
  const T=run.them;
  if(run.huntActive)sprite(T.x,T.y,5.0,(px,top,hh,vis,u,z)=>{
   /* Featureless, anonymous human silhouette: no face, clothes, or gender cues. */
@@ -421,6 +428,8 @@ function drawSafeRoom(now){
   const z=Math.max(.08,side?ty-ddy:tx-ddx),top=hy-5.0/z*f,h=5.8/z*f;let color=(my===0&&mx>=2&&mx<=4)?'#51463a':'#514d45';
   x.fillStyle=color;x.fillRect(px,top,1,h);x.fillStyle=`rgba(0,0,0,${Math.min(.8,z/12)})`;x.fillRect(px,top,1,h);
  }
+ /* The little rat's burrow in the far wall. */
+ const rx=3.5-SAFE.x,ry=.16-SAFE.y,rz=rx*c+ry*n,rs=-rx*n+ry*c;if(rz>.15){const sx=W/2+rs/rz*f,sy=hy+(.35/rz)*f,rw=.42/rz*f,rh=.25/rz*f;x.fillStyle='#080807';x.beginPath();x.ellipse(sx,sy,rw,rh,0,0,Math.PI*2);x.fill();x.strokeStyle='#766957';x.lineWidth=2;x.stroke();x.fillStyle='#b7a27f';x.fillRect(sx-rw*.18,sy-rh*.12,2,2);x.fillRect(sx+rw*.12,sy-rh*.12,2,2)}
  /* A very large, ordinary-looking door at the far end. */
  const dx=3.5-SAFE.x,dy=.18-SAFE.y,z=dx*c+dy*n,side=-dx*n+dy*c;if(z>.2){const sx=W/2+side/z*f,hh=3.5/z*f,ww=1.65/z*f,top=hy-3.2/z*f;x.fillStyle='#171614';x.fillRect(sx-ww/2,top,ww,hh);x.strokeStyle='#746b5c';x.lineWidth=2;x.strokeRect(sx-ww/2,top,ww,hh);x.fillStyle='#b3a17c';x.fillRect(sx+ww*.32,top+hh*.55,3,5)}
  /* Oversized furniture silhouettes on both sides of the child's view. */
