@@ -413,6 +413,7 @@ function hiding(now){
 function drawSafeRoom(now){
  const hy=H/2+SAFE.p;
  let g=x.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#10100f');g.addColorStop(.7,'#282722');g.addColorStop(1,'#39352e');x.fillStyle=g;x.fillRect(0,0,W,hy);
+ x.strokeStyle='rgba(5,5,5,.48)';x.lineWidth=4;for(let b=0;b<6;b++){const yy=hy*(.16+b*.14);x.beginPath();x.moveTo(0,yy);x.lineTo(W,yy+Math.sin(b*1.7)*4);x.stroke()}
  g=x.createLinearGradient(0,hy,0,H);g.addColorStop(0,'#4a4439');g.addColorStop(1,'#171614');x.fillStyle=g;x.fillRect(0,hy,W,H-hy);
  const c=Math.cos(SAFE.a),n=Math.sin(SAFE.a),f=W/2/FOV;
  for(let px=0;px<W;px++){const k=(px/W*2-1)*FOV,rx=c-n*k,ry=n+c*k,ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),sx=Math.sign(rx),sy=Math.sign(ry);let mx=SAFE.x|0,my=SAFE.y|0,tx=(rx<0?SAFE.x-mx:mx+1-SAFE.x)*ddx,ty=(ry<0?SAFE.y-my:my+1-SAFE.y)*ddy,side=0;
