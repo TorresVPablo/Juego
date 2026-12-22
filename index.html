@@ -83,7 +83,7 @@ const UP=[
  {id:'head',name:'quiet socks',desc:'they notice you from less far',cost:100,g:1.6,max:8},
  {id:'light',name:'night light',desc:'see farther',cost:90,g:1.7,max:6},
  {id:'map',name:'crayon map',desc:'draws where you have been',cost:250,g:1,max:1},
- {id:'way',name:'remember the way',desc:'full pockets? an arrow points to the hole',cost:120,g:1,max:1},
+ {id:'way',name:'remember the way',desc:'full pockets? an arrow points toward the rat’s burrow',cost:120,g:1,max:1},
  {id:'pockets',name:'bigger pockets',desc:'carry 1 more thing',cost:70,g:1.6,max:8},
  {id:'dream',name:'dreams',desc:'+0.5 echoes per second in this room',cost:150,g:1.8,max:10},
  {id:'time',name:'more time',desc:'longer before The Figure begins hunting',cost:180,g:1.75,max:5},
@@ -310,7 +310,7 @@ function update(dt){
 }
 function feed(r){
  const before=NEED.filter(n=>S.fed>=n).length;S.fed++;S.echo+=10*(r+1);
- tone(220-Math.random()*40,ac.currentTime,.6,.2);burst(90,3,.35,.5);
+ if(ac)tone(220-Math.random()*40,ac.currentTime,.6,.2);burst(90,3,.35,.5);
  const after=NEED.filter(n=>S.fed>=n).length;
  if(after>before){run.g=layout();run.cells=reach();say('Something opened: '+ZONE[after-1]+'.');burst(300,1,.5,2,.4);save()}
  if(S.fed===LAST){say('Far away, a door of light: the big empty.')}
@@ -453,13 +453,13 @@ let last=performance.now(),frame=0,keep=0;
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='room'){updateRoom(dt);S.echo+=lv('dream')*.5*dt;keep+=dt;if(keep>.5){keep=0;shop();save()}$('stat').textContent=`SAFE ROOM · ${Math.floor(S.echo)} echoes`}
- if(mode==='play'){update(dt);if(run){const next=NEED.find(n=>n>S.fed)||LAST;$('stat').textContent=run.huntActive?`THE FIGURE IS HERE · ${Math.floor(S.echo)} echoes`:`time ${Math.ceil(run.timeLeft)}s · pockets ${run.carry.length}/${3+lv('pockets')} · hole ${S.fed}/${next}`}}
+ if(mode==='play'){update(dt);if(run){const next=NEED.find(n=>n>S.fed)||LAST;$('stat').textContent=run.huntActive?`THE FIGURE IS HERE · ${Math.floor(S.echo)} echoes`:`time ${Math.ceil(run.timeLeft)}s · pockets ${run.carry.length}/${3+lv('pockets')} · sold ${S.fed}/${next}`}}
  if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
  if(now-frame>33&&mode!=='pause'){frame=now;draw(now)}
  requestAnimationFrame(loop);
 }
 $('roomMsg').textContent='Nobody comes in here.';
-$('roomHint').textContent='Move with WASD or arrows. Look with the mouse. The enormous door is the exit; crossing it starts your next expedition.';
+$('roomHint').textContent='Move with WASD or arrows. Walk up to the little hole in the far wall and press E to sell what you brought back. The enormous door starts your next expedition.';
 addEventListener('pagehide',save);
 requestAnimationFrame(loop);
 </script>
