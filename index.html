@@ -338,13 +338,13 @@ const tex=document.createElement('canvas');tex.width=tex.height=128;
  for(let i=0;i<2600;i++){const v=Math.random()<.5?0:255;t.fillStyle=`rgba(${v},${v},${v},.09)`;t.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*3,1+Math.random()*3)}
  for(let i=0;i<14;i++){t.fillStyle='rgba(0,0,0,.14)';t.fillRect(Math.random()*128,Math.random()*60,1+Math.random()*2,30+Math.random()*70)}
  t.fillStyle='#2e2e2b';t.fillRect(0,116,128,12)}
-const sweet=[['#ffd1dc','#ff7fa8'],['#bfe8ff','#4db8ff'],['#fff1a8','#ffb830']].map(([bg,fg])=>{const c=document.createElement('canvas');c.width=c.height=128;const t=c.getContext('2d');t.fillStyle=bg;t.fillRect(0,0,128,128);t.fillStyle=fg;
+const sweet=[['#d9bfc5','#ad7d8c'],['#bdcbd0','#829da8'],['#d8cfad','#aa9870']].map(([bg,fg])=>{const c=document.createElement('canvas');c.width=c.height=128;const t=c.getContext('2d');t.fillStyle=bg;t.fillRect(0,0,128,128);t.fillStyle=fg;
  for(let i=0;i<5;i++)for(let j=0;j<4;j++){t.beginPath();t.arc(16+j*32+(i%2)*16,14+i*24,6,0,7);t.fill()}t.fillStyle='#7ccf6b';t.fillRect(0,116,128,12);return c});
 const flat=(bg,fg,fn)=>{const c=document.createElement('canvas');c.width=c.height=128;const t=c.getContext('2d');t.fillStyle=bg;t.fillRect(0,0,128,128);t.fillStyle=fg;fn(t);return c};
 const stripes=t=>{for(let i=0;i<128;i+=32)t.fillRect(i,0,14,128)},tiles=t=>{for(let i=0;i<128;i+=32){t.fillRect(i,0,4,128);t.fillRect(0,i,128,4)}},zig=t=>{for(let y=8;y<128;y+=32)for(let x=0;x<128;x+=8)t.fillRect(x,y+((x/8)%4<2?x%16:16-x%16),8,8)},boards=t=>{t.fillRect(0,62,128,66);for(let i=0;i<128;i+=21)t.fillRect(i,62,3,66)};
 /* one wallpaper per zone */
-const SKIN=[sweet[0],flat('#d7f5c8','#58b86b',stripes),sweet[2],flat('#c4f1f4','#2aa7c4',tiles),flat('#e6d4ff','#8b63d6',zig),flat('#ffdcb8','#e0763c',boards),flat('#cfd8ff','#4a5fd0',zig),flat('#fff6d8','#3e8a62',boards),flat('#ffffff','#e8e8f4',tiles)];
-const PLANK=flat('#4a3524','#2a1c12',t=>{for(let i=0;i<128;i+=26)t.fillRect(i,0,4,128);t.fillRect(0,30,128,8);t.fillRect(0,92,128,8)});
+const SKIN=[sweet[0],flat('#c4cbb9','#7e927b',stripes),sweet[2],flat('#b9c9c8','#718f91',tiles),flat('#c9c0ce','#8b7b99',zig),flat('#cdbda9','#987d66',boards),flat('#b9bdc9','#737b91',zig),flat('#c8c4ad','#7f8870',boards),flat('#d0cbc0','#aaa69c',tiles)];
+const PLANK=flat('#39332c','#211e1a',t=>{for(let i=0;i<128;i+=26)t.fillRect(i,0,4,128);t.fillRect(0,30,128,8);t.fillRect(0,92,128,8)});
 const zb=new Float32Array(W),tops=new Float32Array(W);
 function sprite(wx,wy,h,drawIt,over){
  const c=Math.cos(P.a),n=Math.sin(P.a),dx=wx-P.x,dy=wy-P.y,z=dx*c+dy*n,side=-dx*n+dy*c;if(z<.15)return;
@@ -362,7 +362,7 @@ function things(now){
  const r=.55+Math.min(.75,S.fed/250),dx=HOLE.x-P.x,dy=HOLE.y-P.y,z=dx*c+dy*n,side=-dx*n+dy*c;
  if(z>.3){const sx=W/2+side/z*f,y1=hy+.6/(z+r)*f,y2=Math.min(H+200,hy+.6/Math.max(.25,z-r)*f);
   if(z-r<zb[Math.max(0,Math.min(W-1,sx|0))]){x.fillStyle='#000';x.strokeStyle='rgba(120,60,140,.8)';x.lineWidth=4;x.beginPath();x.ellipse(sx,(y1+y2)/2,r/z*f,(y2-y1)/2,0,0,7);x.fill();x.stroke()}}
- const COL=['#ff5d73','#ffd23f','#3fc1ff'];
+ const COL=['#b9787d','#b5a16d','#789ba5'];
  const toy=(o,lift,size)=>sprite(o.x,o.y,size,(px,top,hh,vis,u)=>{const q=u-.5,half=o.kind===0?Math.sqrt(Math.max(0,.25-q*q)):o.kind===1?.45:Math.max(0,.5-Math.abs(q));if(half<=0)return;x.fillStyle=mix([parseInt(COL[o.kind].slice(1,3),16),parseInt(COL[o.kind].slice(3,5),16),parseInt(COL[o.kind].slice(5),16)],[210,210,204],dark());x.fillRect(px,top+hh/2-half*hh-lift*hh,1,half*2*hh)});
  const list=run.items.map(o=>({o,size:.16,lift:Math.sin(now/300+o.x)*.15}));
  for(const o of run.flying)list.push({o:{x:o.x+(HOLE.x-o.x)*o.k,y:o.y+(HOLE.y-o.y)*o.k,kind:o.kind},size:.14,lift:Math.sin(o.k*Math.PI)*3-o.k*1.5});
@@ -370,7 +370,7 @@ function things(now){
  list.sort((a,b)=>Math.hypot(b.o.x-P.x,b.o.y-P.y)-Math.hypot(a.o.x-P.x,a.o.y-P.y)).forEach(i=>toy(i.o,i.lift,i.size));
  if(S.fed>=LAST&&!S.done)sprite(EXIT.x,EXIT.y,1.5,(px,top,hh,vis,u)=>{if(u>.25&&u<.75){x.fillStyle='#fffbe0';x.fillRect(px,top,1,Math.max(0,vis))}});
  const T=run.them;
- if(run.huntActive)sprite(T.x,T.y,4.1,(px,top,hh,vis,u,z)=>{
+ if(run.huntActive)sprite(T.x,T.y,5.0,(px,top,hh,vis,u,z)=>{
   /* Featureless, anonymous human silhouette: no face, clothes, or gender cues. */
   for(let yy=Math.max(0,top)|0;yy<Math.min(H,top+vis);yy++){const v=(yy-top)/(hh||1),center=Math.abs(u-.5);let half=0;
    if(v>.015&&v<.16)half=.075;else if(v>=.16&&v<.34)half=.12+(v-.16)*.72;else if(v>=.34&&v<.72)half=.19;else if(v>=.72&&v<1)half=.07;
@@ -381,7 +381,9 @@ function things(now){
 function maze(now){
  const sight=4.5+lv('light'),hy=H/2+P.p+(O.calm?0:Math.sin(bob)*4);
  const k=dark();
- let g=x.createLinearGradient(0,hy-260,0,hy);g.addColorStop(0,mix([96,184,255],[36,36,35],k));g.addColorStop(1,mix([222,244,255],[11,11,11],k));x.fillStyle=g;x.fillRect(0,0,W,hy);
+ let g=x.createLinearGradient(0,0,0,hy);g.addColorStop(0,mix([67,65,59],[13,13,13],k));g.addColorStop(.72,mix([91,83,70],[22,21,19],k));g.addColorStop(1,mix([117,105,87],[28,27,24],k));x.fillStyle=g;x.fillRect(0,0,W,hy);
+ /* A low, continuous ceiling with faint beams: the child never sees an open sky. */
+ x.strokeStyle='rgba(8,8,8,.38)';x.lineWidth=3;for(let b=0;b<7;b++){const yy=hy*(.12+b*.115);x.beginPath();x.moveTo(0,yy);x.lineTo(W,yy+Math.sin(b)*5);x.stroke()}
  g=x.createLinearGradient(0,hy,0,hy+220);g.addColorStop(0,mix([190,232,150],[5,5,5],k));g.addColorStop(1,mix([104,190,92],[52,51,47],k));x.fillStyle=g;x.fillRect(0,hy,W,H-hy+10);
  const c=Math.cos(P.a),n=Math.sin(P.a),f=W/2/FOV,lamp=!O.calm&&Math.random()<.03+close()*.05?.7:1;
  for(let px=0;px<W;px++){
@@ -389,7 +391,7 @@ function maze(now){
   let mx=P.x|0,my=P.y|0,tx=(rx<0?P.x-mx:mx+1-P.x)*ddx,ty=(ry<0?P.y-my:my+1-P.y)*ddy,side=0;
   while(true){if(tx<ty){tx+=ddx;mx+=sx;side=0}else{ty+=ddy;my+=sy;side=1}if(run.g[my][mx])break}
   const zr=rank(side?mx:mx-sx,side?my-sy:my),paper=run.g[my][mx]===2?PLANK:SKIN[zr];
-  const z=Math.max(.05,side?ty-ddy:tx-ddx),u=((side?P.x+z*rx:P.y+z*ry)%1+1)%1,top=hy-3.5/z*f,h=4.2/z*f;
+  const z=Math.max(.05,side?ty-ddy:tx-ddx),u=((side?P.x+z*rx:P.y+z*ry)%1+1)%1,top=hy-5.1/z*f,h=6.0/z*f;
   zb[px]=z;tops[px]=top;
   x.drawImage(paper,u*127|0,0,1,128,px,top,1,h);
   const soured=dark();if(soured>0){x.globalAlpha=Math.min(1,soured*1.15);x.drawImage(tex,u*127|0,0,1,128,px,top,1,h);x.globalAlpha=1}
@@ -410,12 +412,12 @@ function hiding(now){
 }
 function drawSafeRoom(now){
  const hy=H/2+SAFE.p;
- let g=x.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#090a0b');g.addColorStop(1,'#34332f');x.fillStyle=g;x.fillRect(0,0,W,hy);
+ let g=x.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#10100f');g.addColorStop(.7,'#282722');g.addColorStop(1,'#39352e');x.fillStyle=g;x.fillRect(0,0,W,hy);
  g=x.createLinearGradient(0,hy,0,H);g.addColorStop(0,'#4a4439');g.addColorStop(1,'#171614');x.fillStyle=g;x.fillRect(0,hy,W,H-hy);
  const c=Math.cos(SAFE.a),n=Math.sin(SAFE.a),f=W/2/FOV;
  for(let px=0;px<W;px++){const k=(px/W*2-1)*FOV,rx=c-n*k,ry=n+c*k,ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),sx=Math.sign(rx),sy=Math.sign(ry);let mx=SAFE.x|0,my=SAFE.y|0,tx=(rx<0?SAFE.x-mx:mx+1-SAFE.x)*ddx,ty=(ry<0?SAFE.y-my:my+1-SAFE.y)*ddy,side=0;
   while(true){if(tx<ty){tx+=ddx;mx+=sx;side=0}else{ty+=ddy;my+=sy;side=1}if(mx<0||my<0||mx>=SAFE_N||my>=SAFE_N||safeGrid[my][mx])break}
-  const z=Math.max(.08,side?ty-ddy:tx-ddx),top=hy-3.8/z*f,h=4.4/z*f;let color=(my===0&&mx>=2&&mx<=4)?'#51463a':'#514d45';
+  const z=Math.max(.08,side?ty-ddy:tx-ddx),top=hy-5.0/z*f,h=5.8/z*f;let color=(my===0&&mx>=2&&mx<=4)?'#51463a':'#514d45';
   x.fillStyle=color;x.fillRect(px,top,1,h);x.fillStyle=`rgba(0,0,0,${Math.min(.8,z/12)})`;x.fillRect(px,top,1,h);
  }
  /* A very large, ordinary-looking door at the far end. */
