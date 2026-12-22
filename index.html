@@ -465,14 +465,14 @@ function draw(now){
 let last=performance.now(),frame=0,keep=0;
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(mode==='room'){updateRoom(dt);S.echo+=lv('dream')*.5*dt;keep+=dt;if(keep>.5){keep=0;shop();save()}$('stat').textContent=`SAFE ROOM · ${Math.floor(S.echo)} echoes`}
+ if(mode==='room'){updateRoom(dt);S.echo+=lv('dream')*.5*dt;keep+=dt;if(keep>.5){keep=0;shop();save()}$('stat').textContent=`SAFE ROOM · ${Math.floor(S.echo)} echoes · keys ${S.keys}/8`}
  if(mode==='play'){update(dt);if(run){const next=NEED.find(n=>n>S.fed)||LAST;$('stat').textContent=run.huntActive?`THE FIGURE IS HERE · ${Math.floor(S.echo)} echoes`:`time ${Math.ceil(run.timeLeft)}s · key ${run.keyCarry?'FOUND':'SEARCH'} · pockets ${run.carry.length}/${3+lv('pockets')}`}}
  if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent='';
  if(now-frame>33&&mode!=='pause'){frame=now;draw(now)}
  requestAnimationFrame(loop);
 }
 $('roomMsg').textContent='Nobody comes in here.';
-$('roomHint').textContent='Move with WASD or arrows. Walk up to the little hole in the far wall and press E to sell what you brought back. The enormous door starts your next expedition.';
+$('roomHint').textContent='Move with WASD or arrows. Bring keys back to open new parts of the house. Walk up to the little hole in the far wall and press E to sell objects for upgrades. The enormous door starts your next expedition.';
 addEventListener('pagehide',save);
 requestAnimationFrame(loop);
 </script>
