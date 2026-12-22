@@ -36,6 +36,7 @@ const perks=[
 {key:'pockets',name:'Deep pockets',desc:'Carry more toys and earn an extra memory point from each toy.',max:3,cost:3},
 {key:'calm',name:'Breathe slowly',desc:'The Figure takes longer to notice you. The world stays clear a little longer.',max:3,cost:3}
 ];
+points=saved.points||0;
 let map=[];
 function buildMap(){const n=17;map=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>(x===0||y===0||x===n-1||y===n-1)?1:0));
  // Furniture and partitions make recognizable play spaces without becoming a maze.
@@ -44,7 +45,9 @@ function buildMap(){const n=17;map=Array.from({length:n},(_,y)=>Array.from({leng
 }
 function wall(x,y){return !map[Math.floor(y)]||map[Math.floor(y)][Math.floor(x)]!==0}
 function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight}addEventListener('resize',resize);resize();
-function sat(){return Math.max(.12,1-clarity/115)}
+function permanentClarity(){return saved.memories.reduce((a,id)=>a+(memoryDocs.find(d=>d.id===id)?.clarity||0),0)}
+function worldClarity(){return Math.min(100,clarity+permanentClarity()*.55)}
+function sat(){return Math.max(.12,1-worldClarity()/115)}
 function save(){saved.points=points;localStorage.setItem(SAVE,JSON.stringify(saved))}
 function openModal(html){modalContent.innerHTML=html;modal.style.display='flex'}
 function closeModal(){modal.style.display='none'}
@@ -53,7 +56,7 @@ function start(){buildMap();player={x:2.5,y:2.5,a:.15};figure={x:14.2,y:3.2};ela
 function updateHud(){ $('clarity').textContent='CLARITY '+Math.round(Math.min(100,clarity+saved.memories.reduce((a,id)=>a+(memoryDocs.find(d=>d.id===id)?.clarity||0),0)))+'%';$('clock').textContent=String(Math.max(0,90-Math.floor(elapsed))).padStart(2,'0')+'s';$('points').textContent='SKILL '+points}
 function showSkills(fromMenu=false){panel.style.display='flex';const root=$('skills');root.innerHTML='';perks.forEach(p=>{const lv=saved.skills[p.key]||0;const el=document.createElement('div');el.className='skill';el.innerHTML='<h3>'+p.name+' · '+lv+'/'+p.max+'</h3><p>'+p.desc+'</p><div class="bar"><i style="width:'+(lv/p.max*100)+'%"></i></div><div class="actions"><button '+(lv>=p.max||points<p.cost?'disabled':'')+'>Improve · '+p.cost+' pts</button></div>';el.querySelector('button').onclick=()=>{if(points>=p.cost&&lv<p.max){points-=p.cost;saved.skills[p.key]++;save();showSkills(fromMenu);updateHud()}};root.append(el)});$('closeSkills').onclick=()=>{panel.style.display='none';if(fromMenu)menu()}}
 $('skillBtn').onclick=()=>showSkills(false);$('closeSkills').onclick=()=>panel.style.display='none';
-function interact(){let candidates=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken).map(t=>({...t,type:'toy'}))];let best=null,dist=1.45;for(const o of candidates){const d=Math.hypot(o.x-player.x,o.y-player.y);if(d<dist){dist=d;best=o}}if(!best)return;
+function interact(){let candidates=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken).map(t=>({...t,type:'toy'}))];let best=null,dist=1.45+(saved.skills.eyes||0)*.35;for(const o of candidates){const d=Math.hypot(o.x-player.x,o.y-player.y);if(d<dist){dist=d;best=o}}if(!best)return;
  if(best.type==='toy'){best.taken=true;points+=1+(saved.skills.pockets||0);clarity+=5;toast='A little toy. You remember playing with this.';toastUntil=performance.now()+2600;save()}
  else{saved.memories.push(best.id);clarity+=best.clarity;points+=2;save();openModal('<div class="eyebrow">A MEMORY THAT STAYED</div><div class="doc"><div class="eyebrow">'+(best.type==='paper'?'NEWSPAPER CLIPPING':best.type==='letter'?'LETTER':'CHILD’S NOTEBOOK')+'</div><h3>'+best.title+'</h3><p>'+best.body+'</p></div><p>This memory will remain, even if the world resets.</p><div class="actions"><button id="readClose">Put it away</button></div>');$('readClose').onclick=closeModal}
  updateHud()}
@@ -64,14 +67,14 @@ function move(dt){let speed=(saved.skills.step||0)*.22+1.75;if(keys.ShiftLeft||k
  if(keys.ArrowLeft)player.a-=1.8*dt;if(keys.ArrowRight)player.a+=1.8*dt;
 }
 function ray(angle){let d=0,step=.035;while(d<24){d+=step;const x=player.x+Math.cos(angle)*d,y=player.y+Math.sin(angle)*d;if(wall(x,y))return {d,x,y}}return {d:24,x:0,y:0}}
-function render(){const c=clarity/100;ctx.fillStyle='rgb('+Math.round(151-95*c)+','+Math.round(190-110*c)+','+Math.round(202-95*c)+')';ctx.fillRect(0,0,W,H/2);ctx.fillStyle='rgb('+Math.round(214-150*c)+','+Math.round(194-135*c)+','+Math.round(165-115*c)+')';ctx.fillRect(0,H/2,W,H/2);
+function render(){const c=worldClarity()/100;ctx.fillStyle='rgb('+Math.round(151-95*c)+','+Math.round(190-110*c)+','+Math.round(202-95*c)+')';ctx.fillRect(0,0,W,H/2);ctx.fillStyle='rgb('+Math.round(214-150*c)+','+Math.round(194-135*c)+','+Math.round(165-115*c)+')';ctx.fillRect(0,H/2,W,H/2);
  const fov=Math.PI/2.8,zbuf=new Array(Math.ceil(W/3));for(let x=0;x<W;x+=3){const a=player.a+(x/W-.5)*fov;const hit=ray(a);const d=hit.d*Math.cos(a-player.a);zbuf[Math.floor(x/3)]=d;const h=Math.min(H,H/(d*.78));const shade=Math.max(.18,1-d/15);const stripe=(Math.floor(hit.x*3+hit.y*3)%2)*5;const r=Math.round((222+stripe)*shade*(1-c*.55)),g=Math.round((183+stripe)*shade*(1-c*.6)),b=Math.round((159+stripe)*shade*(1-c*.62));ctx.fillStyle='rgb('+r+','+g+','+b+')';ctx.fillRect(x,(H-h)/2,3,h);ctx.fillStyle='rgba(40,34,45,'+(.08+d*.012)+')';ctx.fillRect(x,(H-h)/2,1,h)}
  const sprites=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)).map(o=>({...o,icon:'▤'})),...toys.filter(t=>!t.taken).map(o=>({...o,type:'toy',icon:'★'}))];if(figureActive)sprites.push({...figure,type:'figure',icon:' '});sprites.push({x:15.4,y:15.4,type:'exit',icon:'↗'});
  sprites.sort((a,b)=>Math.hypot(b.x-player.x,b.y-player.y)-Math.hypot(a.x-player.x,a.y-player.y));
  for(const s of sprites){const dx=s.x-player.x,dy=s.y-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;const rel=Math.atan2(Math.sin(ang),Math.cos(ang));if(Math.abs(rel)>fov/2+.18)continue;const sx=W/2+Math.tan(rel)/(Math.tan(fov/2))*(W/2),size=Math.min(H*1.5,H/(dist*.75));if(dist>zbuf[Math.max(0,Math.min(zbuf.length-1,Math.floor(sx/3)))]*1.1)continue;
  if(s.type==='figure'){ctx.fillStyle='#111019';ctx.beginPath();ctx.ellipse(sx,H/2+size*.18,size*.16,size*.47,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(sx,H/2-size*.3,size*.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffffff18';ctx.fillRect(sx-size*.18,H/2-size*.05,size*.36,size*.03)}
  else{ctx.font='bold '+Math.max(16,size*.36)+'px Georgia';ctx.textAlign='center';ctx.fillStyle=s.type==='exit'?'#fff1ad':s.type==='toy'?'#fff1ad':'#fff8e8';ctx.shadowColor='#332c45';ctx.shadowBlur=12;ctx.fillText(s.icon,sx,H/2+size*.18);ctx.shadowBlur=0}}
- const target=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken)].some(o=>Math.hypot(o.x-player.x,o.y-player.y)<1.5);near=target?'Press E to pick up / remember':Math.hypot(15.4-player.x,15.4-player.y)<1.5?'The door is here — press E to leave':figureActive?'Keep moving. Don’t let it reach you.':'Explore. There are things you left behind.';
+ const target=[...memoryDocs.filter(d=>!saved.memories.includes(d.id)),...toys.filter(t=>!t.taken)].some(o=>Math.hypot(o.x-player.x,o.y-player.y)<1.5+(saved.skills.eyes||0)*.35);near=target?'Press E to pick up / remember':Math.hypot(15.4-player.x,15.4-player.y)<1.5?'The door is here — press E to leave':figureActive?'Keep moving. Don’t let it reach you.':'Explore. There are things you left behind.';
  if(toastUntil>performance.now())near=toast;
  $('hint').textContent=near;
 }
