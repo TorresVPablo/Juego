@@ -1,0 +1,23 @@
+{
+  "name": "the-long-hall",
+  "version": "0.1.0",
+  "description": "The Long Hall",
+  "author": "you",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.example.thelonghall",
+    "productName": "The Long Hall",
+    "files": [
+      "index.html",
+      "main.js"
+    ]
+  }
+}
