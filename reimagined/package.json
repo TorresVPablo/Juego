@@ -1,0 +1,8 @@
+{
+  "name":"the-long-hall-reimagined",
+  "version":"0.1.0",
+  "description":"The Long Hall — independent prototype",
+  "main":"main.js",
+  "scripts":{"start":"electron ."},
+  "devDependencies":{"electron":"^38.0.0"}
+}
